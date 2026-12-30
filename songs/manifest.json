@@ -1,7 +1,18 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-30T14:03:01.402Z",
+  "updatedAt": "2026-12-30T14:09:06.023Z",
   "tracks": [
+    {
+      "id": "cold-steel",
+      "title": "Cold Steel",
+      "artist": "Flow Music Original",
+      "audio": "songs/Cold-Steel_120BPM.mp3",
+      "chart": "songs/charts/cold-steel.json",
+      "cover": null,
+      "bpm": 120,
+      "duration": 203.669,
+      "noteCount": 830
+    },
     {
       "id": "iron-strike",
       "title": "Iron Strike",
