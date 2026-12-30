@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-30T14:09:06.023Z",
+  "updatedAt": "2026-12-30T14:50:26.023Z",
   "tracks": [
     {
       "id": "cold-steel",
@@ -23,6 +23,17 @@
       "bpm": 120,
       "duration": 163.392,
       "noteCount": 667
+    },
+    {
+      "id": "sacred-fracture",
+      "title": "Sacred Fracture",
+      "artist": "Flow Music Original",
+      "audio": "songs/Sacred_Fracture_140BPM.mp3",
+      "chart": "songs/charts/sacred-fracture.json",
+      "cover": null,
+      "bpm": 140,
+      "duration": 196.245,
+      "noteCount": 800
     }
   ]
 }
