@@ -4,8 +4,8 @@
  * - Song manifest: Network-first with offline cache fallback (picks up new GitHub songs fast!)
  * - Song audio & pre-baked charts: Cache-first (0ms latency on replay!)
  */
-const SHELL_CACHE = 'why-shell-v1';
-const SONG_CACHE = 'why-songs-v1';
+const SHELL_CACHE = 'why-shell-v2';
+const SONG_CACHE = 'why-songs-v2';
 
 const SHELL_ASSETS = [
   './',

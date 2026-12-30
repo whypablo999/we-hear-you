@@ -15,7 +15,7 @@ export class AudioEngine {
     this.isPaused = false;
     this.leadInSec = 1.85;
     this.volume = 0.9;
-    this.hitsoundEnabled = true;
+    this.hitsoundEnabled = false;
     this.hapticsEnabled = true;
     this.hitBuffer = null;
     this.missBuffer = null;
@@ -29,7 +29,7 @@ export class AudioEngine {
       this.musicGain = this.ctx.createGain();
       this.sfxGain = this.ctx.createGain();
       this.musicGain.gain.value = this.volume;
-      this.sfxGain.gain.value = 0.55;
+      this.sfxGain.gain.value = 0.16;
       this.musicGain.connect(this.ctx.destination);
       this.sfxGain.connect(this.ctx.destination);
       this._buildSfxBuffers();
@@ -109,7 +109,7 @@ export class AudioEngine {
     let arrayBuf = null;
     if ('caches' in window) {
       try {
-        const cache = await caches.open('why-songs-v1');
+        const cache = await caches.open('why-songs-v2');
         const hit = await cache.match(url);
         if (hit) {
           arrayBuf = await hit.arrayBuffer();

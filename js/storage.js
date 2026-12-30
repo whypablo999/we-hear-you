@@ -6,14 +6,15 @@ import { APP_CONFIG } from './config.js';
 
 const KEYS = {
   nickname: 'why_nickname_v1',
-  settings: 'why_settings_v1',
+  settings: 'why_settings_v2',
+  legacySettings: 'why_settings_v1',
   leaderboard: 'why_leaderboard_v1',
 };
 
 const DEFAULT_SETTINGS = {
   speed: APP_CONFIG.defaultSpeed,
   offsetMs: 0,
-  hitsound: true,
+  hitsound: false,
   haptics: true,
   musicVolume: 0.9,
 };
@@ -54,13 +55,19 @@ export function setNickname(name) {
 }
 
 export function getSettings() {
-  const saved = readJSON(KEYS.settings, {});
+  const savedV2 = readJSON(KEYS.settings, null);
+  const legacy = savedV2 ? null : readJSON(KEYS.legacySettings, {});
+  const saved = savedV2 || {
+    ...(legacy || {}),
+    hitsound: false, // Force silent default once for players upgrading from noisy v1 hitsound
+  };
   return {
     ...DEFAULT_SETTINGS,
     ...saved,
     speed: Math.min(APP_CONFIG.maxSpeed, Math.max(APP_CONFIG.minSpeed, Number(saved.speed ?? DEFAULT_SETTINGS.speed))),
     offsetMs: Math.min(180, Math.max(-180, Number(saved.offsetMs ?? DEFAULT_SETTINGS.offsetMs))),
     musicVolume: Math.min(1, Math.max(0.1, Number(saved.musicVolume ?? DEFAULT_SETTINGS.musicVolume))),
+    hitsound: Boolean(saved.hitsound ?? DEFAULT_SETTINGS.hitsound),
   };
 }
 

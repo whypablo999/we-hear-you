@@ -152,7 +152,7 @@ async function fetchSongManifest() {
       }
       // Cache manifest for offline reloads
       if ('caches' in window) {
-        const cache = await caches.open('why-songs-v1');
+        const cache = await caches.open('why-songs-v2');
         cache.put(APP_CONFIG.manifestUrl, new Response(JSON.stringify(data), {
           headers: { 'Content-Type': 'application/json' },
         }));
@@ -168,7 +168,7 @@ async function fetchSongManifest() {
     // Offline fallback: read cached manifest
     try {
       if ('caches' in window) {
-        const cache = await caches.open('why-songs-v1');
+        const cache = await caches.open('why-songs-v2');
         const hit = await cache.match(APP_CONFIG.manifestUrl);
         if (hit) {
           const data = await hit.json();
@@ -292,23 +292,24 @@ async function resolveSongData(song) {
   setLoading(true, `Memuat "${song.title}"...`);
   const buffer = await audio.loadUrlBuffer(song.audio, song.id);
 
-  // Load pre-baked chart JSON if available, otherwise run fast client-side 4-band analyzer
+  // Load pre-baked chart JSON (versioned by noteCount so chart updates refresh immediately)
   let chart = null;
   if (song.chart) {
+    const chartUrl = `${song.chart}?v=${song.noteCount || 0}`;
     try {
       let resp = null;
       if ('caches' in window) {
-        const cache = await caches.open('why-songs-v1');
-        resp = await cache.match(song.chart);
+        const cache = await caches.open('why-songs-v2');
+        resp = await cache.match(chartUrl);
         if (!resp) {
-          const fresh = await fetch(song.chart);
+          const fresh = await fetch(chartUrl);
           if (fresh.ok) {
-            await cache.put(song.chart, fresh.clone());
+            await cache.put(chartUrl, fresh.clone());
             resp = fresh;
           }
         }
       } else {
-        const fresh = await fetch(song.chart);
+        const fresh = await fetch(chartUrl);
         if (fresh.ok) resp = fresh;
       }
       if (resp) chart = await resp.json();
@@ -797,7 +798,7 @@ function bindEvents() {
 
   $('#btn-clear-cache').addEventListener('click', async () => {
     if ('caches' in window) {
-      await caches.delete('why-songs-v1');
+      await caches.delete('why-songs-v2');
       audio.bufferCache.clear();
       showToast('Cache lagu dibersihkan.');
     }
