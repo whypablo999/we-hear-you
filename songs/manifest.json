@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2027-01-02T04:45:43.149Z",
+  "updatedAt": "2027-01-02T05:41:31.555Z",
   "tracks": [
     {
       "id": "cold-steel",
@@ -11,7 +11,7 @@
       "cover": null,
       "bpm": 120,
       "duration": 203.669,
-      "noteCount": 830
+      "noteCount": 927
     },
     {
       "id": "cyber-strike",
@@ -22,7 +22,7 @@
       "cover": null,
       "bpm": 180,
       "duration": 104.277,
-      "noteCount": 304
+      "noteCount": 596
     },
     {
       "id": "drift-protocol",
@@ -33,7 +33,7 @@
       "cover": null,
       "bpm": 180,
       "duration": 88.875,
-      "noteCount": 247
+      "noteCount": 508
     },
     {
       "id": "iron-strike",
@@ -44,7 +44,7 @@
       "cover": null,
       "bpm": 120,
       "duration": 163.392,
-      "noteCount": 667
+      "noteCount": 743
     },
     {
       "id": "kata-fana",
@@ -55,7 +55,7 @@
       "cover": null,
       "bpm": 180,
       "duration": 119.211,
-      "noteCount": 322
+      "noteCount": 634
     },
     {
       "id": "kinetic-impact",
@@ -66,18 +66,18 @@
       "cover": null,
       "bpm": 180,
       "duration": 152.427,
-      "noteCount": 418
+      "noteCount": 872
     },
     {
       "id": "knight-s-beat",
-      "title": "Knight'S Beat",
+      "title": "Knight's Beat",
       "artist": "Flow Music Original",
       "audio": "songs/Knight's-Beat_100BPM.mp3",
       "chart": "songs/charts/knight-s-beat.json",
       "cover": null,
       "bpm": 100,
       "duration": 166.528,
-      "noteCount": 650
+      "noteCount": 631
     },
     {
       "id": "pixel-pulse",
@@ -88,7 +88,7 @@
       "cover": null,
       "bpm": 120,
       "duration": 189.76,
-      "noteCount": 774
+      "noteCount": 863
     },
     {
       "id": "sacred-fracture",
@@ -99,7 +99,7 @@
       "cover": null,
       "bpm": 140,
       "duration": 196.245,
-      "noteCount": 800
+      "noteCount": 897
     }
   ]
 }
