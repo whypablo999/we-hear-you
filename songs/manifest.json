@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2027-01-02T06:59:18.947Z",
+  "updatedAt": "2027-01-02T07:58:46.431Z",
   "tracks": [
     {
       "id": "borrowed-breath",
@@ -69,6 +69,17 @@
       "noteCount": 449
     },
     {
+      "id": "instant-karma",
+      "title": "Instant Karma",
+      "artist": "Flow Music Original",
+      "audio": "songs/Instant-Karma_200BPM.mp3",
+      "chart": "songs/charts/instant-karma.json",
+      "cover": null,
+      "bpm": 200,
+      "duration": 119.168,
+      "noteCount": 682
+    },
+    {
       "id": "iron-strike",
       "title": "Iron Strike",
       "artist": "Flow Music Original",
@@ -111,6 +122,17 @@
       "bpm": 100,
       "duration": 166.528,
       "noteCount": 631
+    },
+    {
+      "id": "phantom-drift",
+      "title": "Phantom Drift",
+      "artist": "Flow Music Original",
+      "audio": "songs/Phantom-Drift_200BPM.mp3",
+      "chart": "songs/charts/phantom-drift.json",
+      "cover": null,
+      "bpm": 200,
+      "duration": 157.269,
+      "noteCount": 899
     },
     {
       "id": "pixel-pulse",
