@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-30T14:50:26.023Z",
+  "updatedAt": "2027-01-02T02:08:28.669Z",
   "tracks": [
     {
       "id": "cold-steel",
@@ -23,6 +23,28 @@
       "bpm": 120,
       "duration": 163.392,
       "noteCount": 667
+    },
+    {
+      "id": "knight-s-beat",
+      "title": "Knight'S Beat",
+      "artist": "Flow Music Original",
+      "audio": "songs/Knight's-Beat_100BPM.mp3",
+      "chart": "songs/charts/knight-s-beat.json",
+      "cover": null,
+      "bpm": 100,
+      "duration": 166.528,
+      "noteCount": 650
+    },
+    {
+      "id": "pixel-pulse",
+      "title": "Pixel Pulse",
+      "artist": "Flow Music Original",
+      "audio": "songs/Pixel-Pulse_120BPM.mp3",
+      "chart": "songs/charts/pixel-pulse.json",
+      "cover": null,
+      "bpm": 120,
+      "duration": 189.76,
+      "noteCount": 774
     },
     {
       "id": "sacred-fracture",
