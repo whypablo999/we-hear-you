@@ -1,13 +1,13 @@
 <!doctype html>
-<html lang="id">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#241136">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="description" content="We Hear You (WHY) — Game rhythm 4-key vertikal 9:16 dengan sinkronisasi lagu otomatis dari GitHub & mode offline PWA.">
-  <title>We Hear You (WHY) — 4-Key Rhythm Stage</title>
+  <meta name="description" content="We Hear You (WHY) — Vertical 9:16 4-key rhythm game with automatic GitHub song sync & offline-ready PWA.">
+  <title>WHY — We Hear You · 4-Key Rhythm Stage</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
   <link rel="apple-touch-icon" href="assets/icon-192.png">
@@ -15,32 +15,32 @@
 </head>
 <body>
   <div class="app-viewport">
-    <main class="stage-frame" aria-label="We Hear You Rhythm Game">
+    <main class="stage-frame" aria-label="WHY Rhythm Game">
       <!-- Permanent Clean Theater Stage Background (local asset, zero hotlinks) -->
       <img class="stage-bg" src="assets/stage-bg.webp" alt="" aria-hidden="true" decoding="async" fetchpriority="high">
 
       <!-- ============ SCREEN 1: NICKNAME ENTRY ============ -->
       <section class="screen screen-overlay is-active" data-screen="nick" aria-labelledby="nick-title">
         <div class="nick-card comic-panel">
-          <div class="brand-badge">4-KEY RHYTHM STAGE</div>
-          <img class="brand-vinyl-icon" src="assets/icon-192.png" alt="Logo We Hear You">
-          <h1 id="nick-title" class="brand-title">We Hear You</h1>
-          <p class="brand-sub"><span>WHY</span> · Vintage Stage × Paint Splash</p>
+          <div class="brand-badge">WE HEAR YOU</div>
+          <img class="brand-vinyl-icon" src="assets/icon-192.png" alt="WHY Logo">
+          <h1 id="nick-title" class="brand-title">WHY</h1>
+          <p class="brand-sub">Adjust the speed to your comfort</p>
 
           <form id="nick-form" class="nick-form" autocomplete="off">
-            <label for="nick-input" class="nick-label">Masukkan Nickname Pemain</label>
+            <label for="nick-input" class="nick-label">Enter Player Nickname</label>
             <input
               id="nick-input"
               type="text"
               maxlength="18"
-              placeholder="Contoh: BeatKing"
+              placeholder="e.g. BeatKing"
               inputmode="text"
               required
             >
-            <button type="submit" class="btn-primary btn-marquee">MULAI PANGGUNG</button>
+            <button type="submit" class="btn-primary btn-marquee">START STAGE</button>
           </form>
 
-          <div class="grade-strip" aria-label="Daftar grade akurasi">
+          <div class="grade-strip" aria-label="Accuracy grades">
             <span>D</span><span>C</span><span>B</span><span>A</span><span>S</span><span>SS</span><span>SSS</span><span class="is-pure">SSS+</span>
           </div>
           <p class="tiny-note">SSS+ = Pure 100.00% (All Perfect)</p>
@@ -48,51 +48,52 @@
       </section>
 
       <!-- ============ SCREEN 2: SONG SELECT & SPEED ============ -->
-      <section class="screen screen-overlay" data-screen="songs" aria-label="Pilih Lagu">
+      <section class="screen screen-overlay" data-screen="songs" aria-label="Select Song">
         <header class="songs-header comic-panel-slim">
           <div class="player-pill">
             <span class="player-dot"></span>
             <span id="player-nick-display">Guest</span>
-            <button type="button" id="btn-change-nick" class="btn-link" title="Ganti Nickname">Ganti</button>
+            <button type="button" id="btn-change-nick" class="btn-link" title="Change Nickname">Change</button>
           </div>
           <div class="header-actions">
-            <button type="button" id="btn-refresh-songs" class="btn-icon-round" title="Sinkronkan Lagu GitHub" aria-label="Sinkronkan lagu">↻</button>
-            <button type="button" id="btn-open-settings" class="btn-icon-round" title="Pengaturan & Offset" aria-label="Pengaturan">⚙</button>
+            <button type="button" id="btn-refresh-songs" class="btn-icon-round" title="Sync GitHub Songs" aria-label="Sync songs">↻</button>
+            <button type="button" id="btn-open-settings" class="btn-icon-round" title="Settings & Offset" aria-label="Settings">⚙</button>
           </div>
         </header>
 
         <div class="songs-status-row">
-          <span id="sync-status" class="sync-badge">● Memuat daftar lagu...</span>
+          <span id="sync-status" class="sync-badge">● Loading song list...</span>
           <label class="btn-local-mp3">
-            + Tes MP3 Lokal
+            + Test Local MP3
             <input id="local-audio-input" type="file" accept="audio/*" hidden>
           </label>
         </div>
 
-        <div id="song-list" class="song-list" role="list" aria-label="Daftar lagu"></div>
+        <div id="song-list" class="song-list" role="list" aria-label="Song list"></div>
 
         <!-- Speed-only control bar (no difficulty selection, fair leaderboard!) -->
         <div class="speed-bar comic-panel-slim">
+          <div class="speed-reminder">⚡ Tip: Adjust note speed to your comfort before playing!</div>
           <div class="speed-bar-head">
-            <span class="speed-label">KECEPATAN NOTE</span>
-            <strong class="speed-value" data-speed-value>2.0x</strong>
+            <span class="speed-label">NOTE SPEED</span>
+            <strong class="speed-value" data-speed-value>1.5x</strong>
           </div>
-          <input type="range" min="1.0" max="4.0" step="0.1" value="2.0" data-speed-slider aria-label="Kecepatan note">
+          <input type="range" min="0.5" max="3.0" step="0.1" value="1.5" data-speed-slider aria-label="Note speed">
           <div class="speed-ticks">
-            <span>1.0x Lambat</span>
-            <span>2.0x Pas</span>
-            <span>3.0x Cepat</span>
-            <span>4.0x Pro</span>
+            <span>0.5x Slow</span>
+            <span>1.2x Chill</span>
+            <span>2.0x Fast</span>
+            <span>3.0x Pro</span>
           </div>
         </div>
       </section>
 
       <!-- ============ SCREEN 3: ACTIVE 4-KEY GAMEPLAY ============ -->
-      <section class="screen screen-play" data-screen="play" aria-label="Gameplay 4-Key">
+      <section class="screen screen-play" data-screen="play" aria-label="4-Key Gameplay">
         <!-- Live Perspective 4-Lane Runway Canvas -->
-        <canvas id="stage-canvas" class="stage-canvas" aria-label="Lintasan 4 jalur"></canvas>
+        <canvas id="stage-canvas" class="stage-canvas" aria-label="4-lane runway"></canvas>
 
-        <!-- TOP HUD ROW matching Nano Banana 3 concept -->
+        <!-- TOP HUD ROW -->
         <header class="game-hud">
           <!-- Top Left: Spinning Vinyl Record with Album Cover + Tonearm -->
           <div class="vinyl-widget" aria-hidden="true">
@@ -139,29 +140,29 @@
         </div>
 
         <!-- Bottom Riveted Wooden Apron: 4 Chunky 3D Spring Arcade Buttons -->
-        <div id="touch-deck" class="touch-deck" role="group" aria-label="Tombol 4 jalur">
-          <button type="button" class="arcade-btn btn-lane-0" data-lane="0" aria-label="Jalur 1 Kiri Pink">
+        <div id="touch-deck" class="touch-deck" role="group" aria-label="4-lane buttons">
+          <button type="button" class="arcade-btn btn-lane-0" data-lane="0" aria-label="Lane 1 Left Pink">
             <span class="btn-spring" aria-hidden="true"></span>
             <span class="btn-base" aria-hidden="true"></span>
             <span class="btn-cap">
               <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M12 32 L34 12 L34 24 L52 24 L52 40 L34 40 L34 52 Z"/></svg>
             </span>
           </button>
-          <button type="button" class="arcade-btn btn-lane-1" data-lane="1" aria-label="Jalur 2 Bawah Kuning">
+          <button type="button" class="arcade-btn btn-lane-1" data-lane="1" aria-label="Lane 2 Down Yellow">
             <span class="btn-spring" aria-hidden="true"></span>
             <span class="btn-base" aria-hidden="true"></span>
             <span class="btn-cap">
               <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 52 L12 30 L24 30 L24 12 L40 12 L40 30 L52 30 Z"/></svg>
             </span>
           </button>
-          <button type="button" class="arcade-btn btn-lane-2" data-lane="2" aria-label="Jalur 3 Atas Cyan">
+          <button type="button" class="arcade-btn btn-lane-2" data-lane="2" aria-label="Lane 3 Up Cyan">
             <span class="btn-spring" aria-hidden="true"></span>
             <span class="btn-base" aria-hidden="true"></span>
             <span class="btn-cap">
               <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 12 L52 34 L40 34 L40 52 L24 52 L24 34 L12 34 Z"/></svg>
             </span>
           </button>
-          <button type="button" class="arcade-btn btn-lane-3" data-lane="3" aria-label="Jalur 4 Kanan Ungu">
+          <button type="button" class="arcade-btn btn-lane-3" data-lane="3" aria-label="Lane 4 Right Purple">
             <span class="btn-spring" aria-hidden="true"></span>
             <span class="btn-base" aria-hidden="true"></span>
             <span class="btn-cap">
@@ -174,7 +175,7 @@
       <!-- Loading Overlay -->
       <div id="loading-overlay" class="loading-overlay" hidden>
         <div class="loading-vinyl"></div>
-        <div id="loading-text" class="loading-text">Menyiapkan panggung...</div>
+        <div id="loading-text" class="loading-text">Setting up the stage...</div>
       </div>
 
       <!-- Toast -->
@@ -184,23 +185,23 @@
 
   <!-- ============ NATIVE DIALOG: PAUSE ============ -->
   <dialog id="pause-dialog" class="game-dialog" aria-labelledby="pause-title">
-    <h1 id="pause-title" class="dialog-title">JEDA PANGGUNG</h1>
+    <h1 id="pause-title" class="dialog-title">STAGE PAUSED</h1>
     <div class="dialog-control-group">
       <div class="slider-row">
-        <label for="pause-speed">Speed</label>
-        <strong data-speed-value>2.0x</strong>
+        <label for="pause-speed">Note Speed</label>
+        <strong data-speed-value>1.5x</strong>
       </div>
-      <input id="pause-speed" type="range" min="1.0" max="4.0" step="0.1" value="2.0" data-speed-slider>
+      <input id="pause-speed" type="range" min="0.5" max="3.0" step="0.1" value="1.5" data-speed-slider>
     </div>
     <div class="dialog-control-group">
       <div class="slider-row">
-        <label for="pause-offset">Offset Audio</label>
+        <label for="pause-offset">Audio Offset</label>
         <strong data-offset-value>0 ms</strong>
       </div>
       <input id="pause-offset" type="range" min="-150" max="150" step="5" value="0" data-offset-slider>
     </div>
     <div class="dialog-actions-stack">
-      <button type="button" id="btn-resume" class="btn-primary btn-marquee" autofocus>LANJUTKAN</button>
+      <button type="button" id="btn-resume" class="btn-primary btn-marquee" autofocus>RESUME</button>
       <button type="button" id="btn-pause-retry" class="btn-secondary">RETRY</button>
       <button type="button" id="btn-pause-exit" class="btn-ghost">TRY ANOTHER SONG</button>
     </div>
@@ -223,7 +224,7 @@
 
     <div class="result-stats-grid">
       <div class="stat-box"><span>SCORE</span><strong id="result-score">0</strong></div>
-      <div class="stat-box"><span>AKURASI</span><strong id="result-accuracy">0.00%</strong></div>
+      <div class="stat-box"><span>ACCURACY</span><strong id="result-accuracy">0.00%</strong></div>
       <div class="stat-box"><span>MAX COMBO</span><strong id="result-combo">0</strong></div>
     </div>
 
@@ -236,8 +237,8 @@
 
     <div class="result-mini-lb">
       <div class="mini-lb-head">
-        <span>PERINGKAT LAGU INI</span>
-        <button type="button" id="btn-result-board" class="btn-link">Lihat Semua</button>
+        <span>SONG RANKING</span>
+        <button type="button" id="btn-result-board" class="btn-link">View All</button>
       </div>
       <div id="result-mini-board" class="lb-list"></div>
     </div>
@@ -252,56 +253,56 @@
   <dialog id="leaderboard-dialog" class="game-dialog" closedby="any" aria-labelledby="lb-song-title">
     <div class="dialog-header">
       <h1 id="lb-song-title" class="dialog-title">Leaderboard</h1>
-      <form method="dialog"><button class="btn-close-x" aria-label="Tutup">✕</button></form>
+      <form method="dialog"><button class="btn-close-x" aria-label="Close">✕</button></form>
     </div>
     <div class="lb-tabs">
-      <button type="button" id="lb-tab-local" class="lb-tab is-active">Lokal (HP Ini)</button>
+      <button type="button" id="lb-tab-local" class="lb-tab is-active">Local (This Device)</button>
       <button type="button" id="lb-tab-global" class="lb-tab">Global (v2)</button>
     </div>
     <div id="lb-modal-list" class="lb-list lb-list-tall"></div>
-    <div class="dialog-note">SSS+ hanya diberikan untuk <b>PURE 100.00%</b> (All Perfect).</div>
+    <div class="dialog-note">SSS+ is only awarded for <b>PURE 100.00%</b> (All Perfect).</div>
   </dialog>
 
   <!-- ============ NATIVE DIALOG: SETTINGS ============ -->
   <dialog id="settings-dialog" class="game-dialog" closedby="any" aria-labelledby="settings-title">
     <div class="dialog-header">
-      <h1 id="settings-title" class="dialog-title">Pengaturan</h1>
-      <form method="dialog"><button class="btn-close-x" aria-label="Tutup">✕</button></form>
+      <h1 id="settings-title" class="dialog-title">Settings</h1>
+      <form method="dialog"><button class="btn-close-x" aria-label="Close">✕</button></form>
     </div>
     <div class="dialog-control-group">
       <div class="slider-row">
-        <label for="set-speed">Kecepatan Note</label>
-        <strong data-speed-value>2.0x</strong>
+        <label for="set-speed">Note Speed</label>
+        <strong data-speed-value>1.5x</strong>
       </div>
-      <input id="set-speed" type="range" min="1.0" max="4.0" step="0.1" value="2.0" data-speed-slider>
+      <input id="set-speed" type="range" min="0.5" max="3.0" step="0.1" value="1.5" data-speed-slider>
     </div>
     <div class="dialog-control-group">
       <div class="slider-row">
-        <label for="set-offset">Kalibrasi Offset (TWS/Bluetooth)</label>
+        <label for="set-offset">Offset Calibration (TWS/Bluetooth)</label>
         <strong data-offset-value>0 ms</strong>
       </div>
       <input id="set-offset" type="range" min="-150" max="150" step="5" value="0" data-offset-slider>
-      <p class="tiny-hint">Geser (+) jika note terasa datang terlalu cepat, (−) jika terlambat.</p>
+      <p class="tiny-hint">Slide (+) if notes arrive too early, (−) if too late.</p>
     </div>
     <div class="dialog-control-group">
       <div class="slider-row">
-        <label for="setting-volume">Volume Musik</label>
+        <label for="setting-volume">Music Volume</label>
         <strong id="setting-volume-val">90%</strong>
       </div>
       <input id="setting-volume" type="range" min="10" max="100" step="5" value="90">
     </div>
     <div class="toggle-list">
       <label class="toggle-row">
-        <span>Efek Suara Ketuk (Hitsound)</span>
+        <span>Tap Sound (Hitsound)</span>
         <input id="setting-hitsound" type="checkbox">
       </label>
       <label class="toggle-row">
-        <span>Getaran Sentuh (Haptic)</span>
+        <span>Touch Vibration (Haptic)</span>
         <input id="setting-haptics" type="checkbox" checked>
       </label>
     </div>
-    <button type="button" id="btn-clear-cache" class="btn-ghost btn-full">Bersihkan Cache Lagu Offline</button>
-    <p class="tiny-hint center">Kontrol PC: <b>D F J K</b> atau <b>← ↓ ↑ →</b> · Pause: <b>Esc / P</b></p>
+    <button type="button" id="btn-clear-cache" class="btn-ghost btn-full">Clear Offline Song Cache</button>
+    <p class="tiny-hint center">PC Controls: <b>D F J K</b> or <b>← ↓ ↑ →</b> · Pause: <b>Esc / P</b></p>
   </dialog>
 
   <script type="module" src="js/app.js"></script>

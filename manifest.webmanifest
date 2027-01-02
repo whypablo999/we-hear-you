@@ -1,7 +1,7 @@
 {
-  "name": "We Hear You (WHY)",
+  "name": "WHY — We Hear You",
   "short_name": "WHY",
-  "description": "4-Key Rhythm Game — Vintage Brass Theater × Street-Art Graffiti with auto-sync GitHub songs",
+  "description": "4-Key Rhythm Stage — Adjust the speed to your comfort. Auto-synced GitHub songs & offline-ready PWA.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

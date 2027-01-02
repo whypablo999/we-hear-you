@@ -9,11 +9,11 @@ export const APP_CONFIG = {
   manifestUrl: 'songs/manifest.json',
   leadInSec: 1.85,      // Time before first beat hits (gives player clean reaction runway)
   tailPadSec: 1.6,      // Brief applause pause after last note / song end
-  defaultSpeed: 2.0,    // Visual scroll speed multiplier (1.0x - 4.0x)
-  minSpeed: 1.0,
-  maxSpeed: 4.0,
+  defaultSpeed: 1.5,    // Visual scroll speed multiplier (0.5x - 3.0x)
+  minSpeed: 0.5,
+  maxSpeed: 3.0,
   speedStep: 0.1,
-  baseNoteTravelSec: 1.45, // Seconds note takes from top horizon to hit line at 1.0x speed
+  baseNoteTravelSec: 1.35, // Seconds note takes from top horizon to hit line at 1.0x speed
 };
 
 /**

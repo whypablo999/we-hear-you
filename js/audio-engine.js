@@ -109,7 +109,7 @@ export class AudioEngine {
     let arrayBuf = null;
     if ('caches' in window) {
       try {
-        const cache = await caches.open('why-songs-v2');
+        const cache = await caches.open('why-songs-v3');
         const hit = await cache.match(url);
         if (hit) {
           arrayBuf = await hit.arrayBuffer();
@@ -125,12 +125,62 @@ export class AudioEngine {
     }
     if (!arrayBuf) {
       const resp = await fetch(url);
-      if (!resp.ok) throw new Error(`Gagal memuat lagu (HTTP ${resp.status})`);
+      if (!resp.ok) throw new Error(`Failed to load song (HTTP ${resp.status})`);
       arrayBuf = await resp.arrayBuffer();
     }
     const decoded = await this.ctx.decodeAudioData(arrayBuf);
     if (cacheKey) this.bufferCache.set(cacheKey, decoded);
     return decoded;
+  }
+
+  /** Plays a short highlight preview snippet (smooth fade-in & fade-out) for Song Select */
+  startPreview(buffer, onEnded, snippetSec = 18) {
+    this.stopPreview();
+    this.ensureContext();
+    const dur = Math.min(snippetSec, buffer.duration);
+    const startOffset = buffer.duration > 32 ? Math.min(buffer.duration * 0.22, buffer.duration - dur) : 0;
+
+    const src = this.ctx.createBufferSource();
+    const pGain = this.ctx.createGain();
+    const now = this.ctx.currentTime;
+
+    src.buffer = buffer;
+    pGain.gain.setValueAtTime(0.001, now);
+    pGain.gain.linearRampToValueAtTime(this.volume * 0.88, now + 0.35);
+    const fadeOutAt = Math.max(now + 0.5, now + dur - 0.8);
+    pGain.gain.setValueAtTime(this.volume * 0.88, fadeOutAt);
+    pGain.gain.linearRampToValueAtTime(0.001, now + dur);
+
+    src.connect(pGain);
+    pGain.connect(this.ctx.destination);
+    src.start(now, startOffset, dur);
+
+    this.previewSource = src;
+    this.previewGain = pGain;
+    src.onended = () => {
+      if (this.previewSource === src) {
+        this.previewSource = null;
+        this.previewGain = null;
+        if (typeof onEnded === 'function') onEnded();
+      }
+    };
+  }
+
+  stopPreview() {
+    if (this.previewSource) {
+      try {
+        this.previewSource.onended = null;
+        this.previewSource.stop();
+        this.previewSource.disconnect();
+      } catch {
+        // Already stopped
+      }
+      this.previewSource = null;
+    }
+    if (this.previewGain) {
+      try { this.previewGain.disconnect(); } catch {}
+      this.previewGain = null;
+    }
   }
 
   async decodeFile(file) {

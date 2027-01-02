@@ -6,8 +6,8 @@ import { APP_CONFIG } from './config.js';
 
 const KEYS = {
   nickname: 'why_nickname_v1',
-  settings: 'why_settings_v2',
-  legacySettings: 'why_settings_v1',
+  settings: 'why_settings_v3',
+  legacySettings: 'why_settings_v2',
   leaderboard: 'why_leaderboard_v1',
 };
 
@@ -55,11 +55,11 @@ export function setNickname(name) {
 }
 
 export function getSettings() {
-  const savedV2 = readJSON(KEYS.settings, null);
-  const legacy = savedV2 ? null : readJSON(KEYS.legacySettings, {});
-  const saved = savedV2 || {
+  const savedV3 = readJSON(KEYS.settings, null);
+  const legacy = savedV3 ? null : readJSON(KEYS.legacySettings, {});
+  const saved = savedV3 || {
     ...(legacy || {}),
-    hitsound: false, // Force silent default once for players upgrading from noisy v1 hitsound
+    hitsound: false,
   };
   return {
     ...DEFAULT_SETTINGS,

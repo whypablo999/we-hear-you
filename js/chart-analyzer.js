@@ -155,18 +155,39 @@ export function analyzeAudioBuffer(audioBuffer, lockedBpm = null) {
 
   const bpm = lockedBpm || estimateBpm(total, hopSec);
   const beatSec = 60 / bpm;
-  const eighthSec = beatSec / 2;
+  const sixteenthSec = beatSec / 4;
   const offset = estimateOffset(total, bpm, hopSec);
+
+  const rawE = new Float32Array(Math.floor(samples.length / hop));
+  let meanRawE = 0;
+  for (let f = 0; f < rawE.length; f++) {
+    let sum = 0;
+    const s = f * hop;
+    for (let i = 0; i < hop; i++) sum += samples[s + i] * samples[s + i];
+    rawE[f] = Math.sqrt(sum / hop);
+    meanRawE += rawE[f];
+  }
+  meanRawE /= Math.max(1, rawE.length);
+
+  const localEnergyRatio = (t) => {
+    const center = Math.floor(t / hopSec);
+    const span = Math.round(beatSec / hopSec);
+    const a = Math.max(0, center - span);
+    const b = Math.min(rawE.length, center + span);
+    let s = 0;
+    for (let i = a; i < b; i++) s += rawE[i];
+    return (s / Math.max(1, b - a)) / Math.max(meanRawE, 1e-6);
+  };
 
   const slotMap = new Map();
   fluxes.forEach((flux, lane) => {
-    const mult = lane === 3 ? 2.1 : lane === 2 ? 1.75 : 1.65;
-    const minGap = Math.max(0.22, beatSec * 0.45);
+    const mult = lane === 3 ? 1.85 : lane === 2 ? 1.55 : 1.48;
+    const minGap = Math.max(0.085, beatSec * 0.22);
     for (const p of detectPeaks(flux, hopSec, mult, minGap)) {
-      if (p.t < 0.8 || p.t > duration - 0.8) continue;
-      const slotIdx = Math.round((p.t - offset) / eighthSec);
-      const qTime = Number((offset + slotIdx * eighthSec).toFixed(4));
-      if (qTime < 0.8 || qTime > duration - 0.8) continue;
+      if (p.t < 0.75 || p.t > duration - 0.75) continue;
+      const slotIdx = Math.round((p.t - offset) / sixteenthSec);
+      const qTime = Number((offset + slotIdx * sixteenthSec).toFixed(4));
+      if (qTime < 0.75 || qTime > duration - 0.75) continue;
       if (!slotMap.has(slotIdx)) slotMap.set(slotIdx, { slotIdx, time: qTime, bands: new Map() });
       const bMap = slotMap.get(slotIdx).bands;
       if (!bMap.has(lane) || p.strength > bMap.get(lane)) bMap.set(lane, p.strength);
@@ -178,22 +199,28 @@ export function analyzeAudioBuffer(audioBuffer, lockedBpm = null) {
       const sortedBands = [...s.bands.entries()]
         .map(([lane, strength]) => ({ lane, strength }))
         .sort((a, b) => b.strength - a.strength);
-      const isOnBeat = Math.abs(s.slotIdx) % 2 === 0;
-      const isDownBeat = Math.abs(s.slotIdx) % 4 === 0;
-      const beatBonus = isDownBeat ? 1.28 : isOnBeat ? 1.15 : 0.92;
+      const mod = ((s.slotIdx % 16) + 16) % 16;
+      const isQuarter = mod % 4 === 0;
+      const isEighth = mod % 2 === 0;
+      const isDownBeat = mod === 0;
+      const beatBonus = isDownBeat ? 1.32 : isQuarter ? 1.18 : isEighth ? 1.02 : 0.86;
+      const eRatio = localEnergyRatio(s.time);
       const p1 = sortedBands[0]?.strength || 0;
       const p2 = sortedBands[1]?.strength || 0;
       return {
         slotIdx: s.slotIdx,
         time: s.time,
+        isDownBeat,
+        energyRatio: eRatio,
         bands: sortedBands,
-        energy: (p1 + p2 * 0.45) * beatBonus,
-        chordScore: sortedBands.length >= 2 ? (p1 + p2) * beatBonus : 0,
+        energy: (p1 + p2 * 0.45) * beatBonus * (0.75 + 0.35 * Math.min(2, eRatio)),
+        chordScore: sortedBands.length >= 2 ? (p1 + p2) * beatBonus * Math.min(1.6, eRatio) : 0,
       };
     })
     .sort((a, b) => a.time - b.time);
 
-  const minGlobalGap = Math.max(0.18, beatSec * 0.42);
+  const dropRapidGap = Math.max(0.11, beatSec * 0.24);
+  const normalGap = Math.max(0.155, beatSec * 0.44);
   const finalSlots = [];
   for (const s of rawSlots) {
     if (!finalSlots.length) {
@@ -201,14 +228,15 @@ export function analyzeAudioBuffer(audioBuffer, lockedBpm = null) {
       continue;
     }
     const prev = finalSlots[finalSlots.length - 1];
-    if (s.time - prev.time < minGlobalGap) {
-      if (s.energy > prev.energy * 1.08) finalSlots[finalSlots.length - 1] = s;
+    const minGap = (s.energyRatio >= 1.02 || s.energy >= 2.6) ? dropRapidGap : normalGap;
+    if (s.time - prev.time < minGap) {
+      if (s.energy > prev.energy * 1.1) finalSlots[finalSlots.length - 1] = s;
     } else {
       finalSlots.push(s);
     }
   }
 
-  const maxSlots = Math.round(duration * 3.4);
+  const maxSlots = Math.round(duration * Math.min(5.2, Math.max(3.4, bpm / 29)));
   let selectedSlots = finalSlots;
   if (finalSlots.length > maxSlots) {
     const keepSet = new Set(
@@ -217,8 +245,7 @@ export function analyzeAudioBuffer(audioBuffer, lockedBpm = null) {
     selectedSlots = finalSlots.filter((s) => keepSet.has(s.slotIdx));
   }
 
-  // Strictly cap double notes at <= 20% of slots (strongest musical accents, spaced apart)
-  const maxChords = Math.floor(selectedSlots.length * 0.20);
+  const maxChords = Math.floor(selectedSlots.length * 0.10);
   const chordCandidates = selectedSlots
     .map((s, idx) => ({ idx, time: s.time, chordScore: s.chordScore }))
     .filter((c) => c.chordScore > 0)
@@ -226,7 +253,7 @@ export function analyzeAudioBuffer(audioBuffer, lockedBpm = null) {
 
   const chordSlotIndices = new Set();
   const chordTimes = [];
-  const minChordGap = Math.max(0.65, beatSec * 1.45);
+  const minChordGap = Math.max(1.25, beatSec * 2.5);
   for (const cand of chordCandidates) {
     if (chordSlotIndices.size >= maxChords) break;
     if (chordSlotIndices.has(cand.idx - 1) || chordSlotIndices.has(cand.idx + 1)) continue;
@@ -235,31 +262,47 @@ export function analyzeAudioBuffer(audioBuffer, lockedBpm = null) {
     chordTimes.push(cand.time);
   }
 
+  const MOTIFS = [
+    [0, 1, 2, 3], [3, 2, 1, 0], [0, 2, 1, 3], [3, 1, 2, 0],
+    [1, 3, 0, 2], [0, 1, 3, 2], [1, 2, 0, 3], [2, 1, 3, 0],
+  ];
   const laneCounts = [0, 0, 0, 0];
   const lastLaneTime = [-99, -99, -99, -99];
-  const sameLaneCooldown = Math.max(0.24, beatSec * 0.48);
-  let prevSingleLane = -1;
-  let sameLaneStreak = 0;
+  const sameLaneCooldown = Math.max(0.18, beatSec * 0.36);
+  const recentLanes = [];
+  let motifStep = 0;
   const notes = [];
-
   const getBandScore = (slot, lane) => slot.bands.find((b) => b.lane === lane)?.strength || 0;
 
   for (let i = 0; i < selectedSlots.length; i++) {
     const slot = selectedSlots[i];
+    const prevSlot = i > 0 ? selectedSlots[i - 1] : null;
+    const isRapid = prevSlot ? (slot.time - prevSlot.time) <= Math.max(0.24, beatSec * 0.56) : false;
+    const motifIdx = (Math.floor(i / 8) + (slot.isDownBeat ? 1 : 0)) % MOTIFS.length;
+    const motifLane = MOTIFS[motifIdx][motifStep % 4];
+    motifStep++;
+
     const avgCount = (laneCounts[0] + laneCounts[1] + laneCounts[2] + laneCounts[3]) / 4;
     const maxStr = slot.bands[0]?.strength || 1;
+    const last1 = recentLanes[recentLanes.length - 1];
+    const last2 = recentLanes[recentLanes.length - 2];
+    const last3 = recentLanes[recentLanes.length - 3];
+
     const scoreLane = (lane) =>
-      (getBandScore(slot, lane) / maxStr) * 1.65 +
-      (avgCount - laneCounts[lane]) * 0.22 +
-      (slot.time - lastLaneTime[lane] < sameLaneCooldown ? -6.0 : 0) +
-      (lane === prevSingleLane ? (sameLaneStreak >= 1 ? -1.4 : -0.45) : 0);
+      (getBandScore(slot, lane) / maxStr) * (isRapid ? 0.72 : 1.15) +
+      (lane === motifLane ? (isRapid ? 1.45 : 0.75) : 0) +
+      (avgCount - laneCounts[lane]) * 0.16 +
+      (slot.time - lastLaneTime[lane] < sameLaneCooldown ? -7.5 : 0) +
+      (lane === last1 ? (isRapid ? -2.8 : -0.85) : 0) +
+      (lane === last2 && last1 === last3 ? -1.35 : 0) +
+      (last1 !== undefined && ((last1 <= 1 && lane >= 2) || (last1 >= 2 && lane <= 1)) ? (isRapid ? 0.65 : 0.28) : 0);
 
     if (chordSlotIndices.has(i)) {
       const pairs = [[0, 2], [0, 3], [1, 3], [1, 2], [0, 1], [2, 3]];
       let bestPair = pairs[0];
       let bestScore = -Infinity;
       for (const [a, b] of pairs) {
-        const ps = scoreLane(a) + scoreLane(b) + (a <= 1 && b >= 2 ? 1.15 : -0.6);
+        const ps = scoreLane(a) + scoreLane(b) + (a <= 1 && b >= 2 ? 1.2 : -0.75);
         if (ps > bestScore) { bestScore = ps; bestPair = [a, b]; }
       }
       for (const lane of bestPair) {
@@ -267,8 +310,8 @@ export function analyzeAudioBuffer(audioBuffer, lockedBpm = null) {
         laneCounts[lane]++;
         lastLaneTime[lane] = slot.time;
       }
-      prevSingleLane = -1;
-      sameLaneStreak = 0;
+      recentLanes.push(bestPair[1]);
+      if (recentLanes.length > 6) recentLanes.shift();
     } else {
       let bestLane = 0;
       let bestScore = -Infinity;
@@ -279,8 +322,8 @@ export function analyzeAudioBuffer(audioBuffer, lockedBpm = null) {
       notes.push({ t: Number(slot.time.toFixed(3)), lane: bestLane });
       laneCounts[bestLane]++;
       lastLaneTime[bestLane] = slot.time;
-      if (bestLane === prevSingleLane) sameLaneStreak++;
-      else { prevSingleLane = bestLane; sameLaneStreak = 0; }
+      recentLanes.push(bestLane);
+      if (recentLanes.length > 6) recentLanes.shift();
     }
   }
 
@@ -290,7 +333,7 @@ export function analyzeAudioBuffer(audioBuffer, lockedBpm = null) {
     offset: Number(offset.toFixed(3)),
     duration,
     keyCount: 4,
-    analyzer: 'why-4band-client-v2',
+    analyzer: 'why-4band-client-v3',
     notes,
   };
 }

@@ -1,6 +1,6 @@
 /**
- * We Hear You (WHY) — Main Game Controller
- * Nickname → Song Select (Speed + Auto GitHub Sync + Local MP3 Test) →
+ * WHY — We Hear You · Main Game Controller
+ * Nickname → Song Select (Preview + Speed 0.5x–3.0x + Auto GitHub Sync + Local MP3 Test) →
  * 4-Key Perspective Theater Stage → Result Popup (D..SSS+ Pure 100%, Rank, Retry / Try Another Song)
  */
 import { APP_CONFIG, JUDGMENTS, LANES, TIMING, computeGrade } from './config.js';
@@ -21,6 +21,7 @@ import {
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+const SONG_CACHE_NAME = 'why-songs-v3';
 
 const state = {
   screen: 'nick', // 'nick' | 'songs' | 'play'
@@ -30,6 +31,8 @@ const state = {
   activeSong: null,
   activeChart: null,
   activeBuffer: null,
+  previewSongId: null,
+  previewLoadingId: null,
   notes: [],
   isPlaying: false,
   isPaused: false,
@@ -89,7 +92,76 @@ function installDialogLightDismissFallback() {
   }
 }
 
+function stopSongPreview(reRender = true) {
+  audio.stopPreview();
+  const changed = state.previewSongId !== null || state.previewLoadingId !== null;
+  state.previewSongId = null;
+  state.previewLoadingId = null;
+  if (changed && reRender) updatePreviewButtonsUI();
+}
+
+function updatePreviewButtonsUI() {
+  for (const card of $$('.song-card')) {
+    const id = card.dataset.songId;
+    const isPlaying = id === state.previewSongId;
+    const isLoading = id === state.previewLoadingId;
+    card.classList.toggle('is-previewing', isPlaying);
+    const btn = $('.btn-preview-song', card);
+    if (!btn) continue;
+    btn.classList.toggle('is-playing', isPlaying);
+    btn.textContent = isLoading ? '…' : isPlaying ? '■' : '▶';
+    btn.title = isPlaying ? 'Stop preview' : 'Preview song';
+    btn.setAttribute('aria-label', `${isPlaying ? 'Stop preview' : 'Preview'} ${card.dataset.songTitle || ''}`);
+  }
+}
+
+async function toggleSongPreview(song) {
+  audio.ensureContext();
+  applyAudioSettings();
+
+  if (state.previewSongId === song.id) {
+    stopSongPreview();
+    return;
+  }
+
+  stopSongPreview(false);
+  state.previewLoadingId = song.id;
+  updatePreviewButtonsUI();
+
+  try {
+    let buffer = null;
+    if (song.isDemo) {
+      const res = await loadDemoTrack(song.id);
+      buffer = res.buffer;
+    } else if (song.isLocal && song.localBuffer) {
+      buffer = song.localBuffer;
+    } else {
+      buffer = await audio.loadUrlBuffer(song.audio, song.id);
+    }
+
+    // Abort if user switched song or started gameplay while loading
+    if (state.previewLoadingId !== song.id || state.screen !== 'songs') return;
+
+    state.previewLoadingId = null;
+    state.previewSongId = song.id;
+    updatePreviewButtonsUI();
+
+    audio.startPreview(buffer, () => {
+      if (state.previewSongId === song.id) {
+        state.previewSongId = null;
+        updatePreviewButtonsUI();
+      }
+    }, 18);
+  } catch (err) {
+    state.previewLoadingId = null;
+    state.previewSongId = null;
+    updatePreviewButtonsUI();
+    showToast(`Preview failed: ${err.message}`, 2800);
+  }
+}
+
 function setScreen(name) {
+  if (name !== 'songs') stopSongPreview(false);
   state.screen = name;
   for (const s of $$('.screen')) {
     s.classList.toggle('is-active', s.dataset.screen === name);
@@ -150,25 +222,23 @@ async function fetchSongManifest() {
           });
         }
       }
-      // Cache manifest for offline reloads
       if ('caches' in window) {
-        const cache = await caches.open('why-songs-v2');
+        const cache = await caches.open(SONG_CACHE_NAME);
         cache.put(APP_CONFIG.manifestUrl, new Response(JSON.stringify(data), {
           headers: { 'Content-Type': 'application/json' },
         }));
       }
       if (syncBadge) {
         syncBadge.textContent = remoteList.length > 0
-          ? `● ${remoteList.length} Lagu Repo + ${demoList.length} Demo`
-          : `● Tersambung (Siap Upload Lagu)`;
+          ? `● ${remoteList.length} Repo Songs + ${demoList.length} Demo`
+          : `● Connected (Ready to Upload)`;
         syncBadge.classList.add('is-online');
       }
     }
   } catch {
-    // Offline fallback: read cached manifest
     try {
       if ('caches' in window) {
-        const cache = await caches.open('why-songs-v2');
+        const cache = await caches.open(SONG_CACHE_NAME);
         const hit = await cache.match(APP_CONFIG.manifestUrl);
         if (hit) {
           const data = await hit.json();
@@ -179,7 +249,7 @@ async function fetchSongManifest() {
       // ignore
     }
     if (syncBadge) {
-      syncBadge.textContent = '● Mode Offline (Cache)';
+      syncBadge.textContent = '● Offline Mode (Cached)';
       syncBadge.classList.remove('is-online');
     }
   }
@@ -194,7 +264,7 @@ function renderSongList() {
   container.innerHTML = '';
 
   if (state.songs.length === 0) {
-    container.innerHTML = '<div class="empty-songs">Belum ada lagu. Upload MP3 ke folder <code>songs/</code> di GitHub!</div>';
+    container.innerHTML = '<div class="empty-songs">No songs yet. Upload MP3 files to the <code>songs/</code> folder on GitHub!</div>';
     return;
   }
 
@@ -202,6 +272,9 @@ function renderSongList() {
     const best = getPersonalBest(song.id, state.nickname);
     const card = document.createElement('article');
     card.className = 'song-card';
+    card.dataset.songId = song.id;
+    card.dataset.songTitle = song.title;
+    if (song.id === state.previewSongId) card.classList.add('is-previewing');
 
     const coverEl = document.createElement('div');
     coverEl.className = 'song-cover';
@@ -222,7 +295,7 @@ function renderSongList() {
     if (song.bpm) metaBits.push(`${song.bpm} BPM`);
     if (song.duration) metaBits.push(formatTime(song.duration));
     if (song.isDemo) metaBits.push('DEMO');
-    else if (song.isLocal) metaBits.push('LOKAL');
+    else if (song.isLocal) metaBits.push('LOCAL');
 
     info.innerHTML = `
       <div class="song-title">${escapeHtml(song.title)}</div>
@@ -235,6 +308,18 @@ function renderSongList() {
 
     const actions = document.createElement('div');
     actions.className = 'song-actions';
+
+    // Preview Play / Stop button
+    const prevBtn = document.createElement('button');
+    prevBtn.type = 'button';
+    prevBtn.className = `btn-preview-song ${song.id === state.previewSongId ? 'is-playing' : ''}`;
+    prevBtn.textContent = song.id === state.previewLoadingId ? '…' : song.id === state.previewSongId ? '■' : '▶';
+    prevBtn.title = song.id === state.previewSongId ? 'Stop preview' : 'Preview song';
+    prevBtn.setAttribute('aria-label', `${song.id === state.previewSongId ? 'Stop preview' : 'Preview'} ${song.title}`);
+    prevBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleSongPreview(song);
+    });
 
     const lbBtn = document.createElement('button');
     lbBtn.type = 'button';
@@ -250,13 +335,13 @@ function renderSongList() {
     const playBtn = document.createElement('button');
     playBtn.type = 'button';
     playBtn.className = 'btn-play-song';
-    playBtn.textContent = 'MAIN';
+    playBtn.textContent = 'PLAY';
     playBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       startSong(song);
     });
 
-    actions.append(lbBtn, playBtn);
+    actions.append(prevBtn, lbBtn, playBtn);
     card.append(coverEl, info, actions);
     card.addEventListener('click', () => startSong(song));
     container.appendChild(card);
@@ -272,7 +357,7 @@ function escapeHtml(str) {
     .replaceAll("'", '&#39;');
 }
 
-function setLoading(show, text = 'Menyiapkan panggung...') {
+function setLoading(show, text = 'Setting up the stage...') {
   const el = $('#loading-overlay');
   if (!el) return;
   el.hidden = !show;
@@ -288,18 +373,17 @@ async function resolveSongData(song) {
     return { buffer: song.localBuffer, chart: song.localChart };
   }
 
-  // Load audio buffer (cached offline automatically!)
-  setLoading(true, `Memuat "${song.title}"...`);
+  setLoading(true, `Loading "${song.title}"...`);
   const buffer = await audio.loadUrlBuffer(song.audio, song.id);
 
-  // Load pre-baked chart JSON (versioned by noteCount so chart updates refresh immediately)
+  // Version chart cache key by noteCount + v3 tag so updated beatmaps always refresh immediately
   let chart = null;
   if (song.chart) {
-    const chartUrl = `${song.chart}?v=${song.noteCount || 0}`;
+    const chartUrl = `${song.chart}?v=3-${song.noteCount || 0}`;
     try {
       let resp = null;
       if ('caches' in window) {
-        const cache = await caches.open('why-songs-v2');
+        const cache = await caches.open(SONG_CACHE_NAME);
         resp = await cache.match(chartUrl);
         if (!resp) {
           const fresh = await fetch(chartUrl);
@@ -319,7 +403,7 @@ async function resolveSongData(song) {
   }
 
   if (!chart || !Array.isArray(chart.notes) || chart.notes.length === 0) {
-    setLoading(true, `Menganalisis beat 4-key "${song.title}"...`);
+    setLoading(true, `Analyzing 4-key beats for "${song.title}"...`);
     await new Promise((r) => setTimeout(r, 20));
     chart = analyzeAudioBuffer(buffer, song.bpm || null);
   }
@@ -341,11 +425,12 @@ function updateVinylCover(song) {
 }
 
 async function startSong(song) {
+  stopSongPreview(false);
   audio.ensureContext();
   applyAudioSettings();
 
   try {
-    setLoading(true, `Menyiapkan "${song.title}"...`);
+    setLoading(true, `Preparing "${song.title}"...`);
     const { buffer, chart } = await resolveSongData(song);
     setLoading(false);
 
@@ -354,7 +439,6 @@ async function startSong(song) {
     state.activeChart = chart;
     state.songDuration = buffer.duration;
 
-    // Clone clean notes array with judged flag
     state.notes = chart.notes
       .map((n, idx) => ({ id: idx, t: Number(n.t), lane: Number(n.lane), judged: false }))
       .sort((a, b) => (a.t !== b.t ? a.t - b.t : a.lane - b.lane));
@@ -380,7 +464,7 @@ async function startSong(song) {
     state.rafId = requestAnimationFrame(gameLoop);
   } catch (err) {
     setLoading(false);
-    showToast(`Gagal memuat lagu: ${err.message}`, 3200);
+    showToast(`Failed to load song: ${err.message}`, 3200);
     console.error(err);
   }
 }
@@ -422,7 +506,6 @@ function showJudgmentPopup(kind) {
 
   comboEl.textContent = state.combo >= 2 ? `${state.combo} COMBO` : '';
 
-  // Retrigger crisp pop animation
   wrap.classList.remove('is-pop');
   void wrap.offsetWidth;
   wrap.classList.add('is-pop');
@@ -451,7 +534,7 @@ function applyJudgment(note, kind) {
     state.score += Math.round(j.score * comboBonus);
   }
 
-  $('#hud-score').textContent = state.score.toLocaleString('id-ID');
+  $('#hud-score').textContent = state.score.toLocaleString('en-US');
   showJudgmentPopup(kind);
   renderer?.triggerHit(note.lane, kind);
   audio.playHitFeedback(kind);
@@ -472,7 +555,7 @@ function handleLaneDown(lane) {
     const n = state.notes[i];
     if (n.judged || n.lane !== lane) continue;
     const diffMs = (n.t - songTime) * 1000;
-    if (diffMs > TIMING.miss) break; // Sorted chronologically
+    if (diffMs > TIMING.miss) break;
     const abs = Math.abs(diffMs);
     if (abs <= TIMING.miss && abs < bestAbs) {
       bestAbs = abs;
@@ -481,7 +564,6 @@ function handleLaneDown(lane) {
   }
 
   if (!bestNote) {
-    // Empty press still flashes lane gently
     renderer?.laneFlash && (renderer.laneFlash[lane] = Math.max(renderer.laneFlash[lane], 0.3));
     return;
   }
@@ -507,7 +589,6 @@ function gameLoop(now) {
     const rawTime = audio.getSongTime();
     const songTime = rawTime - state.settings.offsetMs / 1000;
 
-    // Auto-miss notes past the late timing window
     for (let i = 0; i < state.notes.length; i++) {
       const n = state.notes[i];
       if (n.judged) continue;
@@ -519,7 +600,6 @@ function gameLoop(now) {
       }
     }
 
-    // Update Marquee HUD duration & progress
     const clampedT = Math.max(0, Math.min(state.songDuration, rawTime));
     $('#hud-duration').textContent = `${formatTime(clampedT)} / ${formatTime(state.songDuration)}`;
     const pct = state.songDuration > 0 ? (clampedT / state.songDuration) * 100 : 0;
@@ -533,7 +613,6 @@ function gameLoop(now) {
       nextCheckActive: true,
     });
 
-    // Check song completion
     const lastNoteTime = state.notes.length ? state.notes[state.notes.length - 1].t : 0;
     const endTrigger = Math.max(state.songDuration, lastNoteTime + 0.5) + 0.85;
     if (rawTime >= endTrigger) {
@@ -554,7 +633,6 @@ function finishSong() {
   $('#vinyl-disc').classList.remove('is-spinning');
   $('#tonearm').classList.remove('is-playing');
 
-  // Catch any unjudged notes just in case
   for (const n of state.notes) {
     if (!n.judged) applyJudgment(n, 'miss');
   }
@@ -575,13 +653,12 @@ function finishSong() {
     speed: state.settings.speed,
   });
 
-  // Populate Result Popup
   const gradeEl = $('#result-grade');
   gradeEl.textContent = grade.code;
   gradeEl.dataset.tier = grade.tier;
   $('#result-grade-label').textContent = grade.label;
   $('#result-song-title').textContent = state.activeSong.title;
-  $('#result-score').textContent = state.score.toLocaleString('id-ID');
+  $('#result-score').textContent = state.score.toLocaleString('en-US');
   $('#result-accuracy').textContent = `${accuracy.toFixed(2)}%`;
   $('#result-combo').textContent = `${state.maxCombo}`;
   $('#result-rank').textContent = `#${resultRecord.rank} / ${resultRecord.totalEntries}`;
@@ -603,7 +680,7 @@ function renderMiniLeaderboard(selector, entries, highlightId = null) {
   const el = $(selector);
   if (!el) return;
   if (!entries.length) {
-    el.innerHTML = '<div class="lb-empty">Belum ada skor. Jadilah yang #1!</div>';
+    el.innerHTML = '<div class="lb-empty">No scores yet. Be the first #1!</div>';
     return;
   }
   el.innerHTML = entries
@@ -613,7 +690,7 @@ function renderMiniLeaderboard(selector, entries, highlightId = null) {
         <span class="lb-name">${escapeHtml(e.nickname)}</span>
         <span class="lb-grade ${e.isPure ? 'is-pure' : ''}">${escapeHtml(e.grade)}</span>
         <span class="lb-acc">${e.accuracy.toFixed(2)}%</span>
-        <span class="lb-score">${e.score.toLocaleString('id-ID')}</span>
+        <span class="lb-score">${e.score.toLocaleString('en-US')}</span>
       </div>
     `)
     .join('');
@@ -674,8 +751,8 @@ function renderLeaderboardModal() {
     if (!CloudLeaderboardAdapter.enabled) {
       body.innerHTML = `
         <div class="lb-cloud-note">
-          <strong>Leaderboard Global (v2 Ready)</strong>
-          <p>Saat ini skor disimpan lokal di HP kamu untuk performa instan & offline. Nanti bisa langsung disambungkan ke <b>Supabase / Firebase</b> tanpa merombak tampilan!</p>
+          <strong>Global Leaderboard (v2 Ready)</strong>
+          <p>Scores are currently stored locally on this device for instant, offline-ready play. It can connect directly to <b>Supabase / Firebase</b> later with no UI redesign!</p>
         </div>
       `;
     }
@@ -684,24 +761,25 @@ function renderLeaderboardModal() {
 
 async function handleLocalAudioUpload(file) {
   if (!file) return;
+  stopSongPreview();
   try {
-    setLoading(true, `Membaca "${file.name}"...`);
+    setLoading(true, `Reading "${file.name}"...`);
     const buffer = await audio.decodeFile(file);
     const bpmMatch = file.name.match(/(?:_|-\s*|\s)(\d{2,3})\s*bpm/i);
     const lockedBpm = bpmMatch ? Math.min(220, Math.max(60, Number(bpmMatch[1]))) : null;
-    setLoading(true, `Mendeteksi beat 4-key "${file.name}"...`);
+    setLoading(true, `Detecting 4-key beats for "${file.name}"...`);
     await new Promise((r) => setTimeout(r, 20));
     const chart = analyzeAudioBuffer(buffer, lockedBpm);
     const cleanTitle = file.name
       .replace(/\.[^.]+$/, '')
       .replace(/(?:_|-\s*|\s)\d{2,3}\s*bpm/gi, '')
       .replace(/[_-]+/g, ' ')
-      .trim() || 'Lagu Lokal';
+      .trim() || 'Local Track';
 
     const localSong = {
       id: `local-${cleanTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
       title: cleanTitle,
-      artist: 'Tes File Lokal',
+      artist: 'Local File Test',
       bpm: chart.bpm,
       duration: buffer.duration,
       noteCount: chart.notes.length,
@@ -714,10 +792,10 @@ async function handleLocalAudioUpload(file) {
     state.songs = [localSong, ...state.songs.filter((s) => s.id !== localSong.id)];
     setLoading(false);
     renderSongList();
-    showToast(`Siap! ${cleanTitle} (${chart.bpm} BPM, ${chart.notes.length} note)`, 2600);
+    showToast(`Ready! ${cleanTitle} (${chart.bpm} BPM, ${chart.notes.length} notes)`, 2600);
   } catch (err) {
     setLoading(false);
-    showToast(`Gagal membaca audio: ${err.message}`, 3200);
+    showToast(`Failed to read audio: ${err.message}`, 3200);
   }
 }
 
@@ -725,10 +803,10 @@ function bindEvents() {
   // Nickname screen
   $('#nick-form').addEventListener('submit', (e) => {
     e.preventDefault();
-    audio.ensureContext(); // Unlock audio early on user tap
+    audio.ensureContext();
     const raw = $('#nick-input').value.trim();
     if (!raw) {
-      showToast('Masukkan nickname dulu ya!');
+      showToast('Please enter a nickname first!');
       $('#nick-input').focus();
       return;
     }
@@ -756,7 +834,8 @@ function bindEvents() {
   });
 
   $('#btn-refresh-songs').addEventListener('click', async () => {
-    showToast('Memeriksa lagu terbaru di GitHub...');
+    stopSongPreview();
+    showToast('Checking GitHub for new songs...');
     await fetchSongManifest();
   });
 
@@ -766,7 +845,6 @@ function bindEvents() {
     e.target.value = '';
   });
 
-  // Shared Speed & Offset sliders (Song Select + Settings + Pause)
   for (const inp of $$('[data-speed-slider]')) {
     inp.addEventListener('input', (e) => {
       state.settings = saveSettings({ speed: Number(e.target.value) });
@@ -797,10 +875,11 @@ function bindEvents() {
   });
 
   $('#btn-clear-cache').addEventListener('click', async () => {
+    stopSongPreview();
     if ('caches' in window) {
-      await caches.delete('why-songs-v2');
+      await caches.delete(SONG_CACHE_NAME);
       audio.bufferCache.clear();
-      showToast('Cache lagu dibersihkan.');
+      showToast('Offline song cache cleared.');
     }
   });
 
@@ -813,7 +892,7 @@ function bindEvents() {
   });
   $('#btn-pause-exit').addEventListener('click', exitToSongSelect);
 
-  // Result Dialog requested buttons: Retry & Try Another Song
+  // Result Dialog buttons: Retry & Try Another Song
   $('#btn-result-retry').addEventListener('click', () => {
     $('#result-dialog').close();
     if (state.activeSong) startSong(state.activeSong);
@@ -833,7 +912,7 @@ function bindEvents() {
     renderLeaderboardModal();
   });
 
-  // Multi-touch pointerdown on the 4 bottom arcade buttons & whole touch deck (zero 300ms delay!)
+  // Multi-touch pointerdown on the 4 bottom arcade buttons
   const touchDeck = $('#touch-deck');
   const laneFromClientX = (clientX) => {
     const r = touchDeck.getBoundingClientRect();
@@ -855,7 +934,6 @@ function bindEvents() {
     if (!state.activePointers.has(e.pointerId)) return;
     const lane = state.activePointers.get(e.pointerId);
     state.activePointers.delete(e.pointerId);
-    // Only release lane visually if no other finger is holding it
     if (![...state.activePointers.values()].includes(lane)) {
       handleLaneUp(lane);
     }
@@ -863,7 +941,6 @@ function bindEvents() {
   touchDeck.addEventListener('pointerup', releasePointer);
   touchDeck.addEventListener('pointercancel', releasePointer);
 
-  // Also allow tapping anywhere on the lower half of the canvas during gameplay for forgiving thumb feel
   const stageCanvas = $('#stage-canvas');
   stageCanvas.addEventListener('pointerdown', (e) => {
     if (state.screen !== 'play' || !state.isPlaying || state.isPaused) return;
@@ -878,7 +955,7 @@ function bindEvents() {
   stageCanvas.addEventListener('pointerup', releasePointer);
   stageCanvas.addEventListener('pointercancel', releasePointer);
 
-  // Keyboard support (PC testing: D F J K or Arrow Keys, Escape to pause)
+  // Keyboard support
   const keyToLane = new Map();
   for (const l of LANES) {
     for (const k of l.keys) keyToLane.set(k, l.index);
@@ -904,10 +981,12 @@ function bindEvents() {
     handleLaneUp(keyToLane.get(e.code));
   });
 
-  // Pause automatically if player switches app/tab on phone
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && state.isPlaying && !state.isPaused) {
       pauseGame();
+    }
+    if (document.hidden && state.previewSongId) {
+      stopSongPreview();
     }
   });
 
@@ -932,7 +1011,6 @@ function init() {
   fetchSongManifest();
   registerServiceWorker();
 
-  // Always greet on Nickname screen (auto-filled if already saved so 1 tap enters!)
   setScreen('nick');
   if (state.nickname) {
     $('#nick-input').value = state.nickname;

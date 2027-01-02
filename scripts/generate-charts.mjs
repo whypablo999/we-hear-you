@@ -46,7 +46,7 @@ function parseMetaFromFilename(filename) {
     .replace(/[_-]+/g, ' ')
     .trim();
   const title = cleaned
-    ? cleaned.replace(/\b\w/g, (c) => c.toUpperCase())
+    ? cleaned.replace(/(^|\s)([a-z])/g, (_, sep, ch) => `${sep}${ch.toUpperCase()}`)
     : 'Untitled Track';
   return { id: slugify(base), title, lockedBpm };
 }
@@ -261,26 +261,43 @@ function buildChart(samples, lockedBpm) {
 
   const bpm = lockedBpm || estimateBpm(totalFlux, hopSec);
   const beatSec = 60 / bpm;
-  const eighthSec = beatSec / 2;
+  const sixteenthSec = beatSec / 4;
   const offset = estimateOffset(totalFlux, bpm, hopSec);
 
+  // Rolling loudness envelope to spot energetic drops/fills vs calm intros
+  const rawEnergy = computeBandEnergy(samples);
+  let meanRawE = 0;
+  for (let i = 0; i < rawEnergy.length; i++) meanRawE += rawEnergy[i];
+  meanRawE /= Math.max(1, rawEnergy.length);
+
+  const localEnergyRatio = (t) => {
+    const center = Math.floor(t / hopSec);
+    const span = Math.round(beatSec / hopSec);
+    const a = Math.max(0, center - span);
+    const b = Math.min(rawEnergy.length, center + span);
+    let s = 0;
+    for (let i = a; i < b; i++) s += rawEnergy[i];
+    return (s / Math.max(1, b - a)) / Math.max(meanRawE, 1e-6);
+  };
+
+  // Capture crisp rapid transients across all tempos (including 180 BPM!)
   const lanePeaks = normFlux.map((flux, lane) => {
-    const mult = lane === 3 ? 2.1 : lane === 2 ? 1.75 : 1.65;
-    const minGap = Math.max(0.22, beatSec * 0.45);
+    const mult = lane === 3 ? 1.85 : lane === 2 ? 1.55 : 1.48;
+    const minGap = Math.max(0.085, beatSec * 0.22);
     return detectPeaks(flux, hopSec, mult, minGap).map((p) => ({
       ...p,
       lane
     }));
   });
 
-  // Quantize detected onsets onto the 1/8-beat BPM grid
+  // Quantize onto a 1/16-beat grid so rapid bursts and fills sit dead-on the rhythm
   const slotMap = new Map();
   for (const peaks of lanePeaks) {
     for (const p of peaks) {
-      if (p.t < 0.8 || p.t > duration - 0.8) continue;
-      const slotIdx = Math.round((p.t - offset) / eighthSec);
-      const qTime = Number((offset + slotIdx * eighthSec).toFixed(4));
-      if (qTime < 0.8 || qTime > duration - 0.8) continue;
+      if (p.t < 0.75 || p.t > duration - 0.75) continue;
+      const slotIdx = Math.round((p.t - offset) / sixteenthSec);
+      const qTime = Number((offset + slotIdx * sixteenthSec).toFixed(4));
+      if (qTime < 0.75 || qTime > duration - 0.75) continue;
       if (!slotMap.has(slotIdx)) {
         slotMap.set(slotIdx, { slotIdx, time: qTime, bands: new Map() });
       }
@@ -291,30 +308,36 @@ function buildChart(samples, lockedBpm) {
     }
   }
 
-  // Score every slot with musical on-beat priority so grooves feel tight & playable
   const rawSlots = [...slotMap.values()]
     .map((s) => {
       const sortedBands = [...s.bands.entries()]
         .map(([lane, strength]) => ({ lane, strength }))
         .sort((a, b) => b.strength - a.strength);
-      const isOnBeat = Math.abs(s.slotIdx) % 2 === 0;
-      const isDownBeat = Math.abs(s.slotIdx) % 4 === 0;
-      const beatBonus = isDownBeat ? 1.28 : isOnBeat ? 1.15 : 0.92;
+      const mod = ((s.slotIdx % 16) + 16) % 16;
+      const isQuarter = mod % 4 === 0;
+      const isEighth = mod % 2 === 0;
+      const isDownBeat = mod === 0;
+      const beatBonus = isDownBeat ? 1.32 : isQuarter ? 1.18 : isEighth ? 1.02 : 0.86;
+      const eRatio = localEnergyRatio(s.time);
       const primaryStr = sortedBands[0]?.strength || 0;
       const secondaryStr = sortedBands[1]?.strength || 0;
       return {
         slotIdx: s.slotIdx,
         time: s.time,
-        isOnBeat,
+        isQuarter,
+        isEighth,
+        isDownBeat,
+        energyRatio: eRatio,
         bands: sortedBands,
-        energy: (primaryStr + secondaryStr * 0.45) * beatBonus,
-        chordScore: sortedBands.length >= 2 ? (primaryStr + secondaryStr) * beatBonus : 0,
+        energy: (primaryStr + secondaryStr * 0.45) * beatBonus * (0.75 + 0.35 * Math.min(2, eRatio)),
+        chordScore: sortedBands.length >= 2 ? (primaryStr + secondaryStr) * beatBonus * Math.min(1.6, eRatio) : 0,
       };
     })
     .sort((a, b) => a.time - b.time);
 
-  // Filter out overly rapid spam while keeping punchy drop accents (~2.6–4.0 notes/sec target)
-  const minGlobalGap = Math.max(0.18, beatSec * 0.42);
+  // Tempo-aware spacing: allows exciting rapid 1/16 or 1/8 bursts during energetic drops/fills!
+  const dropRapidGap = Math.max(0.11, beatSec * 0.24);
+  const normalGap = Math.max(0.155, beatSec * 0.44);
   const finalSlots = [];
   for (const s of rawSlots) {
     if (finalSlots.length === 0) {
@@ -322,9 +345,10 @@ function buildChart(samples, lockedBpm) {
       continue;
     }
     const prev = finalSlots[finalSlots.length - 1];
-    if (s.time - prev.time < minGlobalGap) {
-      // Keep whichever hit is musically stronger
-      if (s.energy > prev.energy * 1.08) {
+    const inRapidSection = s.energyRatio >= 1.02 || s.energy >= 2.6;
+    const minGap = inRapidSection ? dropRapidGap : normalGap;
+    if (s.time - prev.time < minGap) {
+      if (s.energy > prev.energy * 1.1) {
         finalSlots[finalSlots.length - 1] = s;
       }
     } else {
@@ -332,8 +356,9 @@ function buildChart(samples, lockedBpm) {
     }
   }
 
-  // Cap density gracefully for long songs so charts stay crisp and fun (never a 7.6 nps wall)
-  const maxSlots = Math.round(duration * 3.4);
+  // Target density scales naturally WITH BPM (so 180 BPM feels faster & livelier than 100/120 BPM!)
+  const targetSlotsPerSec = Math.min(5.2, Math.max(3.4, bpm / 29));
+  const maxSlots = Math.round(duration * targetSlotsPerSec);
   let selectedSlots = finalSlots;
   if (finalSlots.length > maxSlots) {
     const keepSet = new Set(
@@ -345,31 +370,42 @@ function buildChart(samples, lockedBpm) {
     selectedSlots = finalSlots.filter((s) => keepSet.has(s.slotIdx));
   }
 
-  // Pick strictly AT MOST 20% of slots to be double notes (strongest musical accents, spaced out!)
-  const maxChords = Math.floor(selectedSlots.length * 0.20);
+  // Strictly cap double notes at <= 10% (only strongest multi-band accents, well spaced out!)
+  const maxChords = Math.floor(selectedSlots.length * 0.10);
   const chordCandidates = selectedSlots
-    .map((s, idx) => ({ idx, time: s.time, chordScore: s.chordScore }))
+    .map((s, idx) => ({ idx, time: s.time, chordScore: s.chordScore, isDownBeat: s.isDownBeat }))
     .filter((c) => c.chordScore > 0)
     .sort((a, b) => b.chordScore - a.chordScore);
 
   const chordSlotIndices = new Set();
   const chordTimes = [];
-  const minChordGap = Math.max(0.65, beatSec * 1.45);
+  const minChordGap = Math.max(1.25, beatSec * 2.5);
   for (const cand of chordCandidates) {
     if (chordSlotIndices.size >= maxChords) break;
-    // Prevent back-to-back chord walls
     if (chordSlotIndices.has(cand.idx - 1) || chordSlotIndices.has(cand.idx + 1)) continue;
     if (chordTimes.some((ct) => Math.abs(ct - cand.time) < minChordGap)) continue;
     chordSlotIndices.add(cand.idx);
     chordTimes.push(cand.time);
   }
 
-  // Assign lanes using musical band affinity + balanced 4-lane distribution + anti-jack guards
+  // Dynamic phrase-varied choreography: prevents monotonous loops while keeping all 4 lanes balanced
+  const MOTIFS = [
+    [0, 1, 2, 3], // Ascending staircase
+    [3, 2, 1, 0], // Descending staircase
+    [0, 2, 1, 3], // Crossover bounce
+    [3, 1, 2, 0], // Reverse crossover
+    [1, 3, 0, 2], // Wide hop
+    [0, 1, 3, 2], // Split jump
+    [1, 2, 0, 3], // Inside-out bloom
+    [2, 1, 3, 0], // Wave sweep
+  ];
+
   const laneCounts = [0, 0, 0, 0];
   const lastLaneTime = [-99, -99, -99, -99];
-  const sameLaneCooldown = Math.max(0.24, beatSec * 0.48);
-  let prevSingleLane = -1;
-  let sameLaneStreak = 0;
+  const sameLaneCooldown = Math.max(0.18, beatSec * 0.36);
+  const recentLanes = [];
+  let motifStep = 0;
+  let rapidRunCount = 0;
   const notes = [];
 
   const getBandScore = (slot, lane) => {
@@ -379,22 +415,41 @@ function buildChart(samples, lockedBpm) {
 
   for (let i = 0; i < selectedSlots.length; i++) {
     const slot = selectedSlots[i];
+    const prevSlot = i > 0 ? selectedSlots[i - 1] : null;
+    const gap = prevSlot ? slot.time - prevSlot.time : 99;
+    const isRapid = gap <= Math.max(0.24, beatSec * 0.56);
+    if (isRapid) rapidRunCount++;
+    else rapidRunCount = 0;
+
+    // Rotate choreography motif every 8 notes (and jump on musical section changes)
+    const motifIdx = (Math.floor(i / 8) + (slot.isDownBeat ? 1 : 0)) % MOTIFS.length;
+    const motifLane = MOTIFS[motifIdx][motifStep % 4];
+    motifStep++;
+
     const totalPlaced = laneCounts[0] + laneCounts[1] + laneCounts[2] + laneCounts[3];
     const avgCount = totalPlaced / 4;
     const isChord = chordSlotIndices.has(i);
+    const maxStr = slot.bands[0]?.strength || 1;
+    const last1 = recentLanes[recentLanes.length - 1];
+    const last2 = recentLanes[recentLanes.length - 2];
+    const last3 = recentLanes[recentLanes.length - 3];
 
     const scoreLane = (lane) => {
       const bandStrength = getBandScore(slot, lane);
-      const maxStr = slot.bands[0]?.strength || 1;
-      const affinity = (bandStrength / maxStr) * 1.65; // Respect what instrument actually plays
-      const balanceBonus = (avgCount - laneCounts[lane]) * 0.22; // Keep all 4 lanes near 25% each
-      const cooldownPenalty = slot.time - lastLaneTime[lane] < sameLaneCooldown ? -6.0 : 0;
-      const jackPenalty = lane === prevSingleLane ? (sameLaneStreak >= 1 ? -1.4 : -0.45) : 0;
-      return affinity + balanceBonus + cooldownPenalty + jackPenalty;
+      const affinity = (bandStrength / maxStr) * (isRapid ? 0.72 : 1.15);
+      const motifBonus = lane === motifLane ? (isRapid ? 1.45 : 0.75) : 0;
+      const balanceBonus = (avgCount - laneCounts[lane]) * 0.16;
+      const cooldownPenalty = slot.time - lastLaneTime[lane] < sameLaneCooldown ? -7.5 : 0;
+      // Anti-monotony: avoid repeating same finger or endless A-B-A-B loops
+      const repeatPenalty = lane === last1 ? (isRapid ? -2.8 : -0.85) : 0;
+      const twoCyclePenalty = lane === last2 && last1 === last3 ? -1.35 : 0;
+      const handAltBonus = last1 !== undefined && ((last1 <= 1 && lane >= 2) || (last1 >= 2 && lane <= 1))
+        ? (isRapid ? 0.65 : 0.28)
+        : 0;
+      return affinity + motifBonus + balanceBonus + cooldownPenalty + repeatPenalty + twoCyclePenalty + handAltBonus;
     };
 
     if (isChord) {
-      // Pick the most comfortable & balanced two-thumb pair (prefer left hand + right hand!)
       const pairs = [
         [0, 2], [0, 3], [1, 3], [1, 2],
         [0, 1], [2, 3],
@@ -402,7 +457,7 @@ function buildChart(samples, lockedBpm) {
       let bestPair = pairs[0];
       let bestPairScore = -Infinity;
       for (const [a, b] of pairs) {
-        const oppHandBonus = a <= 1 && b >= 2 ? 1.15 : -0.6;
+        const oppHandBonus = a <= 1 && b >= 2 ? 1.2 : -0.75;
         const ps = scoreLane(a) + scoreLane(b) + oppHandBonus;
         if (ps > bestPairScore) {
           bestPairScore = ps;
@@ -414,8 +469,8 @@ function buildChart(samples, lockedBpm) {
         laneCounts[lane]++;
         lastLaneTime[lane] = slot.time;
       }
-      prevSingleLane = -1;
-      sameLaneStreak = 0;
+      recentLanes.push(bestPair[1]);
+      if (recentLanes.length > 6) recentLanes.shift();
     } else {
       let bestLane = 0;
       let bestScore = -Infinity;
@@ -429,11 +484,8 @@ function buildChart(samples, lockedBpm) {
       notes.push({ t: Number(slot.time.toFixed(3)), lane: bestLane });
       laneCounts[bestLane]++;
       lastLaneTime[bestLane] = slot.time;
-      if (bestLane === prevSingleLane) sameLaneStreak++;
-      else {
-        prevSingleLane = bestLane;
-        sameLaneStreak = 0;
-      }
+      recentLanes.push(bestLane);
+      if (recentLanes.length > 6) recentLanes.shift();
     }
   }
 
@@ -443,16 +495,22 @@ function buildChart(samples, lockedBpm) {
     ? Number(((chordSlotIndices.size / selectedSlots.length) * 100).toFixed(1))
     : 0;
 
+  let rapidCount = 0;
+  for (let i = 1; i < selectedSlots.length; i++) {
+    if (selectedSlots[i].time - selectedSlots[i - 1].time <= 0.23) rapidCount++;
+  }
+
   return {
     bpm,
     offset: Number(offset.toFixed(3)),
     duration,
     keyCount: 4,
-    analyzer: 'why-4band-v2-balanced',
+    analyzer: 'why-4band-v3-dynamic',
     stats: {
       slots: selectedSlots.length,
       doubles: chordSlotIndices.size,
       doublePct: chordPct,
+      rapidCount,
       lanes: laneCounts,
     },
     notes
