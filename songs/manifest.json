@@ -1,7 +1,18 @@
 {
   "version": 1,
-  "updatedAt": "2027-01-02T05:41:31.555Z",
+  "updatedAt": "2027-01-02T06:59:18.947Z",
   "tracks": [
+    {
+      "id": "borrowed-breath",
+      "title": "Borrowed Breath",
+      "artist": "Flow Music Original",
+      "audio": "songs/Borrowed-Breath_100BPM.mp3",
+      "chart": "songs/charts/borrowed-breath.json",
+      "cover": null,
+      "bpm": 100,
+      "duration": 119.275,
+      "noteCount": 452
+    },
     {
       "id": "cold-steel",
       "title": "Cold Steel",
@@ -34,6 +45,28 @@
       "bpm": 180,
       "duration": 88.875,
       "noteCount": 508
+    },
+    {
+      "id": "empty-crown",
+      "title": "Empty Crown",
+      "artist": "Flow Music Original",
+      "audio": "songs/Empty-Crown_90BPM.mp3",
+      "chart": "songs/charts/empty-crown.json",
+      "cover": null,
+      "bpm": 90,
+      "duration": 120.171,
+      "noteCount": 449
+    },
+    {
+      "id": "hollow-man",
+      "title": "Hollow Man",
+      "artist": "Flow Music Original",
+      "audio": "songs/Hollow-Man_80BPM.mp3",
+      "chart": "songs/charts/hollow-man.json",
+      "cover": null,
+      "bpm": 80,
+      "duration": 120.213,
+      "noteCount": 449
     },
     {
       "id": "iron-strike",
@@ -100,6 +133,17 @@
       "bpm": 140,
       "duration": 196.245,
       "noteCount": 897
+    },
+    {
+      "id": "steady-ground",
+      "title": "Steady Ground",
+      "artist": "Flow Music Original",
+      "audio": "songs/Steady-Ground_90BPM.mp3",
+      "chart": "songs/charts/steady-ground.json",
+      "cover": null,
+      "bpm": 90,
+      "duration": 120.299,
+      "noteCount": 449
     }
   ]
 }
