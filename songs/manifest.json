@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2027-01-02T02:08:28.669Z",
+  "updatedAt": "2027-01-02T04:45:43.149Z",
   "tracks": [
     {
       "id": "cold-steel",
@@ -14,6 +14,28 @@
       "noteCount": 830
     },
     {
+      "id": "cyber-strike",
+      "title": "Cyber Strike",
+      "artist": "Flow Music Original",
+      "audio": "songs/Cyber-Strike_180BPM.mp3",
+      "chart": "songs/charts/cyber-strike.json",
+      "cover": null,
+      "bpm": 180,
+      "duration": 104.277,
+      "noteCount": 304
+    },
+    {
+      "id": "drift-protocol",
+      "title": "Drift Protocol",
+      "artist": "Flow Music Original",
+      "audio": "songs/Drift-Protocol_180BPM.mp3",
+      "chart": "songs/charts/drift-protocol.json",
+      "cover": null,
+      "bpm": 180,
+      "duration": 88.875,
+      "noteCount": 247
+    },
+    {
       "id": "iron-strike",
       "title": "Iron Strike",
       "artist": "Flow Music Original",
@@ -23,6 +45,28 @@
       "bpm": 120,
       "duration": 163.392,
       "noteCount": 667
+    },
+    {
+      "id": "kata-fana",
+      "title": "Kata Fana",
+      "artist": "Flow Music Original",
+      "audio": "songs/Kata-Fana_180BPM.mp3",
+      "chart": "songs/charts/kata-fana.json",
+      "cover": null,
+      "bpm": 180,
+      "duration": 119.211,
+      "noteCount": 322
+    },
+    {
+      "id": "kinetic-impact",
+      "title": "Kinetic Impact",
+      "artist": "Flow Music Original",
+      "audio": "songs/Kinetic-Impact_180BPM.mp3",
+      "chart": "songs/charts/kinetic-impact.json",
+      "cover": null,
+      "bpm": 180,
+      "duration": 152.427,
+      "noteCount": 418
     },
     {
       "id": "knight-s-beat",
