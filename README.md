@@ -10,7 +10,7 @@ Game rhythm **4-Key vertikal (9:16)** bergaya *Vintage Brass Theater × Street-A
   - Pop-up `PERFECT / GREAT / GOOD / MISS` + **Combo** tepat di area spotlight tengah panggung.
   - 4 jalur perspektif berwarna (**Pink `←`**, **Kuning `↓`**, **Cyan `↑`**, **Ungu `→`**) + 4 tombol arcade ber-per multi-touch di bawah.
 - **Alur Simpel & Adil untuk Leaderboard:**
-  - Nickname → Pilih Lagu + **Speed** (`1.0x`–`4.0x`, tanpa pilihan difficulty) → Main → Pop-up Peringkat (`Retry` / `Try Another Song`).
+  - Nickname → Pilih Lagu + **Speed** (`0.5x`–`3.0x`, tanpa pilihan difficulty) → Main → Pop-up Peringkat (`Retry` / `Try Another Song`).
 - **Sistem Grade Akurasi:** `D`, `C`, `B`, `A`, `S`, `SS`, `SSS`, **`SSS+` (Pure 100.00% / All Perfect)**.
 - **Leaderboard v1:** Tersimpan lokal per lagu (dengan arsitektur siap sambung ke Supabase/Firebase di v2).
 - **Auto-Sync Lagu Flow Music (GitHub Actions):**
